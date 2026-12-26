@@ -1,0 +1,1 @@
+Synthetic portability fixture. Replaces the instance business snapshot without copying business history. Preserves 13 rows, two active claims with test-pinned identities, an unrecorded identity, and a narrower nested notes table. No live vault or repository reads.

@@ -1,0 +1,159 @@
+{
+  "_comment": "Caps recomputed from genericized bytes with source per-file and per-role headroom ratios. New browser-role entries use 5 percent headroom. Host-global private context is not shipped or assumed.",
+  "files": {
+    "Agents/_shared/hard-rules.md": {
+      "measuredBytes": 3801,
+      "maxBytes": 3863
+    },
+    ".claude/agents/coder.md": {
+      "measuredBytes": 1769,
+      "maxBytes": 2294
+    },
+    ".pi/agents/coder.md": {
+      "measuredBytes": 2363,
+      "maxBytes": 2447
+    },
+    ".claude/agents/reviewer.md": {
+      "measuredBytes": 1681,
+      "maxBytes": 2419
+    },
+    ".pi/agents/reviewer.md": {
+      "measuredBytes": 2107,
+      "maxBytes": 2342
+    },
+    "Agents/Coder/AGENTS.md": {
+      "measuredBytes": 9953,
+      "maxBytes": 11848
+    },
+    "Agents/Reviewer/AGENTS.md": {
+      "measuredBytes": 6648,
+      "maxBytes": 9838
+    },
+    "Operations/Guidelines/GL-009-mutation-proof-your-fix.md": {
+      "measuredBytes": 6604,
+      "maxBytes": 7979
+    },
+    "CLAUDE.md": {
+      "measuredBytes": 5169,
+      "maxBytes": 6241
+    },
+    "AGENTS.md": {
+      "measuredBytes": 25993,
+      "maxBytes": 26580
+    },
+    "Agents/Web Builder/AGENTS.md": {
+      "measuredBytes": 19586,
+      "maxBytes": 20566
+    },
+    ".claude/agents/web-builder.md": {
+      "measuredBytes": 4192,
+      "maxBytes": 4402
+    },
+    ".pi/agents/web-builder.md": {
+      "measuredBytes": 4221,
+      "maxBytes": 4433
+    }
+  },
+  "notLoaded": {
+    "Operations/Guidelines/GL-009-history.md": null,
+    "Operations/Guidelines/GL-009-traps-catalogue.md": null
+  },
+  "conditionalRead": {
+    "Agents/Coder/incident-mode.md": {
+      "measuredBytes": 5859,
+      "maxBytes": 6197
+    }
+  },
+  "sections": {
+    "Agents/Coder/AGENTS.md#Definition of done": {
+      "measuredBytes": 1823,
+      "maxBytes": 3819
+    }
+  },
+  "roleTotals": {
+    "dispatch": {
+      "pi": {
+        "reads": ["AGENTS.md", "Agents/_shared/hard-rules.md"],
+        "measuredBytes": 29673,
+        "maxBytes": 33000,
+        "note": "Root start-up instructions and mandatory shared rules; linked role contract is not auto-loaded. Cap is total plus 10 percent rounded up to 1000 bytes."
+      },
+      "claude": {
+        "reads": ["AGENTS.md", "Agents/_shared/hard-rules.md", "CLAUDE.md"],
+        "measuredBytes": 34842,
+        "maxBytes": 39000,
+        "note": "Includes the host auto-loaded root CLAUDE.md. Host-global private context is not shipped or assumed."
+      }
+    },
+    "coder": {
+      "claude": {
+        "reads": [
+          ".claude/agents/coder.md",
+          "Agents/_shared/hard-rules.md",
+          "Agents/Coder/AGENTS.md",
+          "Operations/Guidelines/GL-009-mutation-proof-your-fix.md",
+          "CLAUDE.md"
+        ],
+        "measuredBytes": 27175,
+        "maxBytes": 28590
+      },
+      "pi": {
+        "reads": [
+          ".pi/agents/coder.md",
+          "Agents/_shared/hard-rules.md",
+          "Agents/Coder/AGENTS.md",
+          "Operations/Guidelines/GL-009-mutation-proof-your-fix.md"
+        ],
+        "measuredBytes": 22600,
+        "maxBytes": 23819
+      }
+    },
+    "reviewer": {
+      "claude": {
+        "reads": [
+          ".claude/agents/reviewer.md",
+          "Agents/_shared/hard-rules.md",
+          "Agents/Reviewer/AGENTS.md",
+          "Operations/Guidelines/GL-009-mutation-proof-your-fix.md",
+          "Agents/Coder/AGENTS.md#Definition of done",
+          "CLAUDE.md"
+        ],
+        "measuredBytes": 25605,
+        "maxBytes": 26890
+      },
+      "pi": {
+        "reads": [
+          ".pi/agents/reviewer.md",
+          "Agents/_shared/hard-rules.md",
+          "Agents/Reviewer/AGENTS.md",
+          "Operations/Guidelines/GL-009-mutation-proof-your-fix.md",
+          "Agents/Coder/AGENTS.md#Definition of done"
+        ],
+        "measuredBytes": 20862,
+        "maxBytes": 22103
+      }
+    },
+    "web-builder": {
+      "claude": {
+        "reads": [
+          ".claude/agents/web-builder.md",
+          "Agents/Web Builder/AGENTS.md",
+          "AGENTS.md",
+          "Agents/_shared/hard-rules.md"
+        ],
+        "measuredBytes": 53451,
+        "maxBytes": 56124
+      },
+      "pi": {
+        "reads": [
+          ".pi/agents/web-builder.md",
+          "Agents/Web Builder/AGENTS.md",
+          "AGENTS.md",
+          "Agents/_shared/hard-rules.md"
+        ],
+        "measuredBytes": 53480,
+        "maxBytes": 56154
+      }
+    }
+  }
+}

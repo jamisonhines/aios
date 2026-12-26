@@ -1,0 +1,73 @@
+AIOS licence
+
+AIOS is published under two licences with one rule: all prose is CC BY-SA
+4.0 and all code is MIT. Where a file came from does not change this; prose
+adapted from myPKA and prose written for AIOS carry the same licence. The
+one exception is two scripts adapted from myPKA, named in part 1.
+
+1. Prose: CC BY-SA 4.0
+
+   Every Markdown file in this repository (agent contracts, host shims, SOPs,
+   guidelines, workflows, templates, indexes, READMEs and every other `.md`
+   file), whether adapted from myPKA or written for AIOS, is licensed under
+   the Creative Commons Attribution-ShareAlike 4.0 International licence
+   (CC BY-SA 4.0). So are the two scripts adapted from myPKA
+   (`validation-script.sh` and
+   `Operations/scripts/migrate-inline-fields-to-frontmatter.py`): they are
+   adaptations of CC BY-SA material, and ShareAlike keeps them under it.
+
+   Full text: Operations/Licenses/CC-BY-SA-4.0.txt
+   Also at: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+   Much of this prose is adapted from the myPKA Scaffold v5.5.2 by Paperless
+   Movement, S.L., which is itself CC BY-SA 4.0. Its licence and notice are
+   kept unchanged at Operations/Licenses/myPKA-v5.5.2-LICENSE.txt and
+   Operations/Licenses/NOTICE-myPKA.md. Attribution and the list of changes
+   are in Operations/Licenses/THIRD-PARTY-NOTICES.md and PROVENANCE.md.
+
+   Copyright (c) 2026 Paperless Movement, S.L., for the material adapted from
+   myPKA. Copyright (c) 2026 Jamison Hines, for everything added or changed in
+   AIOS.
+
+2. Code and configuration: MIT
+
+   Every other file (scripts, hooks, tests, the aios-dashboard plugin,
+   and JSON, YAML and other configuration) is licensed under
+   the MIT licence below, except the two adapted scripts named in part 1 and
+   the third-party code named in part 3. The same text ships to every AIOS
+   instance as Operations/Licenses/AIOS-MIT.txt.
+
+   MIT License
+
+   Copyright (c) 2026 Jamison Hines
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+3. Third-party code and licence texts
+
+   The Iconize plugin in `.obsidian/plugins/obsidian-icon-folder/` keeps its
+   own MIT licence (see the LICENSE file in that folder) and bundles code under
+   its own terms. See Operations/Licenses/THIRD-PARTY-NOTICES.md. The licence
+   texts and third-party notices in Operations/Licenses/ keep their own terms.
+
+Trademarks
+
+   No licence here grants any trademark right. myPKA, myICOR, ICOR and
+   PAPERLESS MOVEMENT are marks of Paperless Movement, S.L. AIOS is not
+   affiliated with or endorsed by Paperless Movement, S.L.

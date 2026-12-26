@@ -1,0 +1,22 @@
+node_modules/
+__pycache__/
+.DS_Store
+*.bak
+.obsidian/workspace.json
+.obsidian/graph.json
+
+# Generated reporter output (host-specific, never committed)
+Operations/usage/*.json
+Operations/ops-map.json
+
+Operations/tasks/.id-claims/
+
+# Raw compaction digests contain private conversations and must never ship.
+Operations/session-logs/_recovery/
+
+# QA and builder screenshot/frame captures: working evidence, never versioned
+Projects/*/captures/
+Projects/*/Deliverables/*-qa-captures/
+Projects/*/Deliverables/*-screenshots/
+Projects/*/Deliverables/*-shots/
+Projects/*/Deliverables/*-media/

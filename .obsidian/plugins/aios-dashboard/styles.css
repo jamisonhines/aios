@@ -1,0 +1,2953 @@
+/* AIOS Dashboard - design r3 (build 2.8).
+   Owner's direction: neutral dark greys carry the UI; purple is strictly an
+   accent (active state, primary action, in-progress, progress fill, focus).
+   Sharp corners everywhere; hierarchy comes from zoning and surface steps,
+   not decoration. Scoped under .aios-dashboard-root so it never bleeds into
+   the rest of Obsidian. */
+
+.aios-dashboard-root {
+  /* ----- Tokens ----- */
+  --aios-bg: #101010;
+  --aios-surface: #171717;
+  --aios-surface-2: #1f1f1f;
+  --aios-track: #0c0c0c;
+  --aios-border: #262626;
+  --aios-border-hi: #3a3a3a;
+  --aios-accent: var(--interactive-accent, #8b5cf6);
+  --aios-accent-hi: #a78bfa;
+  --aios-grad: var(--aios-accent); /* gradient retired in r3; solid accent */
+  --aios-text: #ececec;
+  --aios-dim: #9a9a9a;
+  --aios-faint: #5f5f5f;
+
+  /* Old names kept as aliases so nothing elsewhere in this file (or a fork's
+     overrides) has to change to pick up the new palette. */
+  --aios-panel: var(--aios-surface);
+  --aios-panel-2: var(--aios-surface-2);
+  --aios-purple: var(--aios-accent);
+  --aios-white: #fff;
+  --aios-foot-color: var(--aios-faint);
+
+  /* Semantic colors carry MEANING only (errors, warnings, running, done). */
+  --aios-p1: #f97066;
+  --aios-p2: #f7b955;
+  --aios-p3: #6ca7f4;
+  --aios-p4: #5f5f5f;
+  --aios-done-color: #40d69a;
+  --aios-wip: #a78bfa;
+
+  /* Progress-ramp vars stay defined (charts reference them): accent-anchored
+     steps, dark to light, no rainbow. */
+  --aios-grad-0: #33295c;
+  --aios-grad-1: #4c3a8f;
+  --aios-grad-2: #7c4dff;
+  --aios-grad-3: #9d7bff;
+  --aios-grad-4: #c4b5fd;
+
+  background: var(--aios-bg);
+  color: var(--aios-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+
+  /* Header/tabs restructure (2026-08, replaces the position:sticky usage
+     header, twice-failed in real Obsidian -- see git history on this file
+     for the old comment/postmortem). position:sticky depended on Obsidian's
+     .view-content being the one true scrolling ancestor and computed its
+     "stuck" offset relative to that pane's own padding edge, which varies
+     by Obsidian version/theme -- the ::before opaque background extension
+     built to paper over that gap is what was covering the plugin's own tab
+     bar and reading as "2-3x too tall" in the real app. Fix: this root is
+     now the flex column that owns the whole pane. `.aios-chrome` (tab bar,
+     app header, usage period bar) is a normal non-scrolling flex child;
+     `.aios-scroll` is the ONLY element with overflow-y:auto, and it is a
+     div THIS PLUGIN CONTROLS -- no dependency on Obsidian's own scrolling
+     behavior or padding at all. `height: 100%` fills whatever height the
+     host pane (.view-content, a flex item with a real bounded height) gives
+     it; wrapped in an inline markdown embed (no bounded parent height),
+     `height: 100%` resolves to `auto` per CSS's percentage-height rule, so
+     the root just sizes to its content there instead -- same non-scrolling
+     behavior the plugin has always had inline, deliberately unaffected by
+     this restructure. */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Fixed chrome (app header, systems drawer trigger, tab bar, and -- on the
+   Usage tab only -- the period/range bar): a normal-flow flex child, never
+   scrolls. Owns the root's old horizontal/top inset so header/tabs read
+   exactly as before; the bottom inset now lives on .aios-scroll instead. */
+.aios-dashboard-root .aios-chrome {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 0;
+}
+
+/* The one and only scroll container. Every tab's body (tiles, charts,
+   tables, the foot note) renders inside this div. min-height: 0 is load
+   bearing -- without it a flex child refuses to shrink below its content's
+   natural height, which defeats overflow-y:auto entirely. */
+.aios-dashboard-root .aios-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 22px 40px;
+}
+
+/* Numbers everywhere read as a table: stats, counts, costs, table cells. */
+.aios-dashboard-root .aios-stat,
+.aios-dashboard-root .aios-chip-count,
+.aios-dashboard-root .aios-health-tile-count,
+.aios-dashboard-root .aios-bar-label,
+.aios-dashboard-root .aios-auto-tile-activity,
+.aios-dashboard-root .aios-opsmap-header-count,
+.aios-dashboard-root .aios-usage-table td,
+.aios-dashboard-root .aios-usage-legend-cost,
+.aios-dashboard-root .aios-done-row {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every interactive element gets a visible, consistent focus ring. */
+.aios-dashboard-root button:focus-visible,
+.aios-dashboard-root [tabindex]:focus-visible,
+.aios-dashboard-root a:focus-visible,
+.aios-dashboard-root input:focus-visible,
+.aios-modal button:focus-visible,
+.aios-modal input:focus-visible,
+.aios-modal a:focus-visible {
+  outline: 2px solid var(--aios-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aios-dashboard-root *,
+  .aios-dashboard-root *::before,
+  .aios-dashboard-root *::after,
+  .aios-modal *,
+  .aios-modal *::before,
+  .aios-modal *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   App bar
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--aios-border);
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+}
+.aios-dashboard-root .aios-app-mark {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 0;
+  background: var(--aios-grad);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.aios-dashboard-root .aios-app-mark svg {
+  width: 17px;
+  height: 17px;
+}
+.aios-dashboard-root .aios-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.aios-dashboard-root .aios-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aios-faint);
+}
+.aios-dashboard-root .aios-header h1 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  margin: 0;
+  color: var(--aios-text);
+  line-height: 1.2;
+}
+.aios-dashboard-root .aios-stat {
+  color: var(--aios-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  align-self: flex-end;
+  padding-bottom: 2px;
+}
+.aios-dashboard-root .aios-header-spacer {
+  flex: 1 1 auto;
+}
+.aios-dashboard-root .aios-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+/* Ghost icon-only buttons (refresh, send, open-project-note...). */
+.aios-dashboard-root .aios-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background: transparent;
+  color: var(--aios-dim);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-icon-btn:hover {
+  color: var(--aios-text);
+  border-color: var(--aios-border-hi);
+  background: var(--aios-surface-2);
+}
+.aios-dashboard-root .aios-icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.aios-dashboard-root .aios-refresh {
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-refresh:hover {
+  border-color: var(--aios-border-hi);
+}
+/* Icon-only refresh button in the app bar (text-less; setIcon fills it). */
+.aios-dashboard-root .aios-header-actions .aios-refresh {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+.aios-dashboard-root .aios-header-actions .aios-refresh svg {
+  width: 15px;
+  height: 15px;
+}
+/* tsk-2026-09-18-020: shows the header refresh icon is actively re-running the usage exporter,
+   not just its (near-instant) vault re-read. */
+.aios-dashboard-root .aios-header-actions .aios-refresh.aios-refresh-spinning svg {
+  animation: aios-refresh-spin 900ms linear infinite;
+}
+@keyframes aios-refresh-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Primary "Ask Dispatch" button: the signature gradient, used sparingly. */
+.aios-dashboard-root .aios-ask-dispatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--aios-grad);
+  border: none;
+  color: #fff;
+  font-weight: 600;
+  width: auto;
+  height: auto;
+  padding: 7px 14px 7px 12px;
+  border-radius: 0;
+}
+.aios-dashboard-root .aios-ask-dispatch:hover {
+  border-color: transparent;
+  filter: brightness(1.08);
+}
+.aios-dashboard-root .aios-ask-dispatch svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------------------------------------------------------------------
+   Section eyebrows (SYSTEMS / AUTOMATIONS): label + hairline rule.
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-auto-head,
+.aios-dashboard-root .aios-section-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--aios-faint);
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.aios-dashboard-root .aios-auto-head::after,
+.aios-dashboard-root .aios-section-eyebrow::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--aios-border);
+}
+.aios-dashboard-root .aios-health-section {
+  margin-bottom: 16px;
+}
+.aios-dashboard-root .aios-auto-section {
+  margin-bottom: 16px;
+}
+.aios-dashboard-root .aios-auto-strip {
+  margin-bottom: 0;
+}
+
+/* ---------------------------------------------------------------------
+   Incidents strip: the single highest-priority thing on the page when it
+   exists. Sits above the fixed chrome, unlike the health strip (which lives
+   inside the Systems drawer). Renders nothing at all when there are zero
+   open incidents -- absence is the normal case, not a permanent widget.
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-incidents-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--aios-border);
+  border: 1px solid rgba(249, 112, 102, 0.4);
+  margin: 10px 10px 0 10px;
+}
+.aios-dashboard-root .aios-incidents-eyebrow {
+  background: rgba(249, 112, 102, 0.14);
+  color: var(--aios-p1);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 6px 12px;
+}
+.aios-dashboard-root .aios-incidents-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(249, 112, 102, 0.07);
+  padding: 10px 12px;
+}
+.aios-dashboard-root .aios-incidents-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.aios-dashboard-root .aios-incidents-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.aios-dashboard-root .aios-incidents-item {
+  color: var(--aios-text);
+  font-weight: 700;
+  font-size: 13px;
+}
+.aios-dashboard-root .aios-incidents-property {
+  color: var(--aios-p1);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.aios-dashboard-root .aios-incidents-age {
+  color: var(--aios-dim);
+  font-size: 11px;
+}
+.aios-dashboard-root .aios-incidents-summary {
+  color: var(--aios-dim);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.aios-dashboard-root .aios-incidents-actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.aios-dashboard-root .aios-incidents-actions .aios-btn {
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-incidents-actions .aios-btn:hover {
+  border-color: var(--aios-border-hi);
+}
+.aios-dashboard-root .aios-incidents-actions .aios-btn-cta {
+  background: var(--aios-p1);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+.aios-dashboard-root .aios-incidents-actions .aios-btn-cta:hover {
+  filter: brightness(1.08);
+}
+
+/* ---------------------------------------------------------------------
+   Health strip + Automations: dot-chips.
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-health-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 0;
+}
+.aios-dashboard-root .aios-health-tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--aios-surface);
+  color: var(--aios-dim);
+  border: none;
+  border-radius: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.aios-dashboard-root .aios-health-tile:hover {
+  color: var(--aios-text);
+  background: var(--aios-surface-2);
+}
+.aios-dashboard-root .aios-health-tile-warn {
+  color: var(--aios-p1);
+  background: rgba(249, 112, 102, 0.1);
+}
+.aios-dashboard-root .aios-health-tile-warn:hover {
+  background: rgba(249, 112, 102, 0.16);
+}
+.aios-dashboard-root .aios-health-tile-count {
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
+/* Health tile detail modal (offending-files list). */
+.aios-health-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.aios-health-modal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--aios-border);
+}
+.aios-health-modal-link {
+  color: var(--aios-text);
+  cursor: pointer;
+  text-decoration: none;
+}
+.aios-health-modal-link:hover {
+  color: var(--aios-accent-hi);
+  text-decoration: underline;
+}
+.aios-health-modal-detail {
+  color: var(--aios-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Health modal footer: Fix with Dispatch / Copy prompt buttons. */
+.aios-modal-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--aios-border);
+}
+.aios-modal .aios-btn {
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.aios-modal .aios-btn:hover {
+  border-color: var(--aios-border-hi);
+}
+.aios-modal .aios-btn-cta {
+  background: var(--aios-grad);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+.aios-modal .aios-btn-cta:hover {
+  filter: brightness(1.08);
+}
+
+/* Automations strip: one tile per launchd job, colored by state
+   (error/not-loaded red, overdue yellow, running accent, ok green/neutral). */
+.aios-dashboard-root {
+  --aios-auto-error: var(--aios-p1);
+  --aios-auto-overdue: var(--aios-p2);
+  --aios-auto-running: var(--aios-p3);
+  --aios-auto-ok: var(--aios-done-color);
+}
+.aios-dashboard-root .aios-auto-tile-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.aios-dashboard-root .aios-auto-tile-activity {
+  font-size: 10.5px;
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-auto-tile-unknown,
+.aios-dashboard-root .aios-auto-tile-error {
+  color: var(--aios-auto-error);
+  background: rgba(249, 112, 102, 0.1);
+}
+.aios-dashboard-root .aios-auto-tile-unknown:hover,
+.aios-dashboard-root .aios-auto-tile-error:hover {
+  color: var(--aios-auto-error);
+  background: rgba(249, 112, 102, 0.16);
+}
+.aios-dashboard-root .aios-auto-tile-unknown .aios-auto-tile-dot,
+.aios-dashboard-root .aios-auto-tile-error .aios-auto-tile-dot {
+  background: var(--aios-auto-error);
+  box-shadow: 0 0 6px rgba(249, 112, 102, 0.4);
+}
+.aios-dashboard-root .aios-auto-tile-overdue {
+  color: var(--aios-auto-overdue);
+  background: rgba(247, 185, 85, 0.1);
+}
+.aios-dashboard-root .aios-auto-tile-overdue:hover {
+  color: var(--aios-auto-overdue);
+  background: rgba(247, 185, 85, 0.16);
+}
+.aios-dashboard-root .aios-auto-tile-overdue .aios-auto-tile-dot {
+  background: var(--aios-auto-overdue);
+  box-shadow: 0 0 6px rgba(247, 185, 85, 0.4);
+}
+.aios-dashboard-root .aios-auto-tile-running {
+  color: var(--aios-auto-running);
+  background: rgba(108, 167, 244, 0.1);
+}
+.aios-dashboard-root .aios-auto-tile-running:hover {
+  color: var(--aios-auto-running);
+  background: rgba(108, 167, 244, 0.16);
+}
+.aios-dashboard-root .aios-auto-tile-running .aios-auto-tile-dot {
+  background: var(--aios-auto-running);
+  box-shadow: 0 0 6px rgba(108, 167, 244, 0.4);
+}
+.aios-dashboard-root .aios-auto-tile-ok .aios-auto-tile-dot {
+  background: var(--aios-auto-ok);
+  box-shadow: 0 0 6px rgba(64, 214, 154, 0.4);
+}
+
+/* Automation detail row (expands under the strip on tile click). */
+.aios-dashboard-root .aios-auto-detail {
+  margin-top: 8px;
+  padding: 12px 14px;
+  background: var(--aios-surface);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+}
+.aios-dashboard-root .aios-auto-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 18px;
+}
+.aios-dashboard-root .aios-auto-detail-field {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+.aios-dashboard-root .aios-auto-detail-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--aios-dim);
+  flex: 0 0 auto;
+}
+.aios-dashboard-root .aios-auto-detail-value {
+  font-size: 12px;
+  color: var(--aios-text);
+  overflow-wrap: anywhere;
+}
+.aios-dashboard-root .aios-auto-detail .aios-modal-footer {
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.aios-dashboard-root .aios-auto-detail .aios-btn {
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.aios-dashboard-root .aios-auto-detail .aios-btn:hover {
+  border-color: var(--aios-border-hi);
+}
+.aios-dashboard-root .aios-auto-detail .aios-btn-cta {
+  background: var(--aios-grad);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------
+   Sections
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-section {
+  margin-bottom: 26px;
+}
+.aios-dashboard-root .aios-section > h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--aios-dim);
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------
+   Cards
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-card {
+  background: var(--aios-surface);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-card:hover {
+  border-color: var(--aios-border-hi);
+  background: color-mix(in srgb, var(--aios-surface) 97%, #fff 3%);
+}
+.aios-dashboard-root .aios-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.aios-dashboard-root .aios-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-card-sub {
+  font-size: 12px;
+  color: var(--aios-dim);
+  text-transform: capitalize;
+}
+
+/* Project card: collapsible. Head = chevron + name + overall bar; body hidden until expanded. */
+.aios-dashboard-root .aios-proj-head {
+  cursor: pointer;
+  align-items: center;
+  margin-bottom: 0;
+  gap: 16px;
+  padding: 0;
+  min-height: 0;
+}
+.aios-dashboard-root .aios-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.aios-dashboard-root .aios-chevron {
+  color: var(--aios-dim);
+  font-size: 11px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  transition: transform 140ms ease;
+}
+.aios-dashboard-root .aios-chevron svg {
+  width: 13px;
+  height: 13px;
+}
+.aios-dashboard-root .aios-card.aios-expanded > .aios-card-head .aios-chevron {
+  transform: rotate(90deg);
+}
+.aios-dashboard-root .aios-name-block {
+  min-width: 0;
+}
+.aios-dashboard-root .aios-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.aios-dashboard-root .aios-open-note {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--aios-dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease;
+}
+.aios-dashboard-root .aios-open-note svg {
+  width: 13px;
+  height: 13px;
+}
+.aios-dashboard-root .aios-proj-head:hover .aios-open-note {
+  opacity: 1;
+}
+.aios-dashboard-root .aios-open-note:hover {
+  color: var(--aios-accent-hi);
+}
+@media (hover: none) {
+  .aios-dashboard-root .aios-open-note {
+    opacity: 1;
+  }
+}
+.aios-dashboard-root .aios-head-right {
+  flex: 0 0 auto;
+  width: 190px;
+}
+.aios-dashboard-root .aios-card > .aios-card-body {
+  display: none;
+  margin-top: 14px;
+}
+.aios-dashboard-root .aios-card.aios-expanded > .aios-card-body {
+  display: block;
+}
+
+/* ---------------------------------------------------------------------
+   Progress bars: signature gradient fill; green at 100%.
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.aios-dashboard-root .aios-bar {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--aios-grad);
+}
+.aios-dashboard-root .aios-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  left: var(--aios-pct, 0%);
+  background: var(--aios-track);
+  transition: left 250ms ease;
+}
+.aios-dashboard-root .aios-bar.aios-bar-complete {
+  background: var(--aios-done-color);
+}
+.aios-dashboard-root .aios-bar-label {
+  font-size: 11px;
+  color: var(--aios-dim);
+  white-space: nowrap;
+  min-width: 70px;
+  text-align: right;
+}
+.aios-dashboard-root .aios-bar-project .aios-bar {
+  height: 6px;
+}
+
+/* ---------------------------------------------------------------------
+   Task rows
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.aios-dashboard-root .aios-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 30px;
+  padding: 6px 8px;
+  border-radius: 0;
+  border-left: 2px solid transparent;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.aios-dashboard-root .aios-task:hover {
+  background: var(--aios-surface-2);
+}
+.aios-dashboard-root .aios-task-inprogress {
+  border-left-color: var(--aios-accent);
+}
+.aios-dashboard-root .aios-task-main {
+  flex: 1;
+  min-width: 0;
+}
+.aios-dashboard-root .aios-task-title {
+  font-size: 13px;
+  line-height: 1.35;
+  cursor: pointer;
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-task-title:hover {
+  color: var(--aios-white);
+  text-decoration: underline;
+}
+.aios-dashboard-root .aios-task-inprogress .aios-task-title {
+  color: var(--aios-white);
+}
+.aios-dashboard-root .aios-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* Pills */
+.aios-dashboard-root .aios-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 0;
+  border: none;
+  background: var(--aios-surface-2);
+  color: var(--aios-dim);
+  letter-spacing: 0.3px;
+}
+.aios-dashboard-root .aios-p1 { color: var(--aios-p1); background: rgba(249, 112, 102, 0.12); }
+.aios-dashboard-root .aios-p2 { color: var(--aios-p2); background: rgba(247, 185, 85, 0.12); }
+.aios-dashboard-root .aios-p3 { color: var(--aios-p3); background: rgba(108, 167, 244, 0.12); }
+.aios-dashboard-root .aios-p4 { color: var(--aios-p4); }
+.aios-dashboard-root .aios-due { color: var(--aios-dim); }
+.aios-dashboard-root .aios-overdue { color: var(--aios-p1); background: rgba(249, 112, 102, 0.12); }
+
+/* Buttons */
+.aios-dashboard-root .aios-add {
+  background: transparent;
+  color: var(--aios-dim);
+  border: 1px dashed var(--aios-border);
+  border-radius: 0;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-add:hover {
+  color: var(--aios-text);
+  border-color: var(--aios-border-hi);
+  background: var(--aios-surface-2);
+}
+
+/* Empty states: centered icon + one line of copy. */
+.aios-dashboard-root .aios-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--aios-dim);
+  font-size: 12.5px;
+  font-style: normal;
+  padding: 22px 12px;
+  text-align: center;
+}
+.aios-dashboard-root .aios-empty-icon {
+  color: var(--aios-faint);
+  display: inline-flex;
+}
+.aios-dashboard-root .aios-empty-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.aios-dashboard-root .aios-empty-text {
+  color: var(--aios-dim);
+}
+/* Empty states nested inside a list (e.g. "no tasks match") stay compact,
+   left-aligned, no icon padding blow-out. */
+.aios-dashboard-root .aios-list .aios-empty {
+  padding: 4px 6px;
+  align-items: flex-start;
+}
+
+.aios-dashboard-root .aios-foot {
+  color: var(--aios-foot-color);
+  font-size: 11px;
+  margin-top: 18px;
+  border-top: 1px solid var(--aios-border);
+  padding-top: 12px;
+}
+
+/* Recently done */
+.aios-dashboard-root .aios-done {
+  margin-top: 8px;
+  background: var(--aios-surface);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 10px 16px;
+  transition: border-color 140ms ease;
+}
+.aios-dashboard-root .aios-done:hover {
+  border-color: var(--aios-border-hi);
+}
+.aios-dashboard-root .aios-done > summary {
+  cursor: pointer;
+  color: var(--aios-dim);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.aios-dashboard-root .aios-done-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 5px 0;
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-done-check { color: var(--aios-done-color); }
+.aios-dashboard-root .aios-done-title {
+  text-decoration: line-through;
+  cursor: pointer;
+  font-size: 13px;
+}
+.aios-dashboard-root .aios-done-title:hover { color: var(--aios-text); }
+
+/* Modal chrome: surface bg + radius-12, same button system as the rest of the
+   console. Scoped to Obsidian's own .modal wrapper only when it hosts our
+   .aios-modal content, so other plugins' modals are untouched. */
+.modal:has(> .aios-modal) {
+  background: var(--aios-surface);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  color: var(--aios-text);
+}
+.aios-modal h3 {
+  color: var(--aios-text);
+  font-size: 15px;
+}
+
+/* Quick-add modal */
+.aios-modal .aios-modal-context {
+  color: var(--aios-dim, #9c93b8);
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+.aios-modal .aios-modal-setting .setting-item-info {
+  display: none;
+}
+
+/* Per-task status control (replaces the v1 checkbox + Start button).
+   Ghost by design (build 2.7 r2): transparent, no border, dim text, a 6px
+   leading status dot carries the state color. Only in-progress keeps a very
+   subtle 8% accent tint. Hover: surface-2 bg, text brightens. */
+.aios-dashboard-root .aios-status-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--aios-dim);
+  cursor: pointer;
+  flex: 0 0 auto;
+  align-self: center;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease;
+}
+.aios-dashboard-root .aios-status-ctl:hover {
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-ctl-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--aios-faint);
+}
+.aios-dashboard-root .aios-ctl-caret {
+  font-size: 9px;
+  opacity: 0.7;
+}
+.aios-dashboard-root .aios-ctl-open {
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-ctl-open .aios-ctl-dot {
+  background: var(--aios-faint);
+}
+.aios-dashboard-root .aios-ctl-inprogress {
+  color: var(--aios-dim);
+  background: rgba(139, 92, 246, 0.08);
+}
+.aios-dashboard-root .aios-ctl-inprogress .aios-ctl-dot {
+  background: var(--aios-accent);
+}
+.aios-dashboard-root .aios-ctl-done {
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-ctl-done .aios-ctl-dot {
+  background: var(--aios-done-color);
+}
+.aios-dashboard-root .aios-ctl-cancelled {
+  color: var(--aios-p4);
+}
+.aios-dashboard-root .aios-ctl-cancelled .aios-ctl-dot {
+  background: var(--aios-p4);
+}
+
+/* Undo affordance inside a mutation toast -- always present and always
+   works (click calls the same undo path Cmd+Z uses), regardless of whether
+   the toast text also mentions the Cmd+Z shortcut. */
+.aios-undo-link {
+  color: var(--aios-accent-hi, #a78bfa);
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Category tag pill. */
+.aios-dashboard-root .aios-tag {
+  color: var(--aios-text);
+  background: var(--aios-surface-2);
+  text-transform: capitalize;
+}
+
+/* Done task row (shown inside Completed dropdowns): de-emphasized, struck title. */
+.aios-dashboard-root .aios-task-done .aios-task-title {
+  color: var(--aios-dim);
+  text-decoration: line-through;
+}
+
+/* ---------------------------------------------------------------------
+   Primary nav: segmented control (Today / Projects / Tasks / Usage / Ops map).
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-tabs {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--aios-surface);
+  border: none;
+  border-radius: 0;
+  padding: 3px;
+  margin-bottom: 18px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.aios-dashboard-root .aios-tabs::-webkit-scrollbar {
+  display: none;
+}
+.aios-dashboard-root .aios-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--aios-dim);
+  border: none;
+  border-radius: 0;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-bottom: 0;
+  transition: color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-tab svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+.aios-dashboard-root .aios-tab:hover {
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-tab-active {
+  color: #fff;
+  background: var(--aios-grad);
+}
+.aios-dashboard-root .aios-tab-active:hover {
+  color: #fff;
+}
+.aios-dashboard-root .aios-tab-body {
+  margin-bottom: 8px;
+}
+
+/* System tab sub-tabs (Agents / Skills / Workflows & SOPs): a second-level
+   nav, same segmented-control language as the primary tab bar but smaller,
+   since it lives inside the scrolling body (not the fixed chrome) and
+   needs to read as subordinate to it. */
+.aios-dashboard-root .aios-system-subtabs {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--aios-surface);
+  padding: 3px;
+  margin-bottom: 16px;
+}
+.aios-dashboard-root .aios-system-subtab {
+  background: transparent;
+  color: var(--aios-dim);
+  border: none;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-system-subtab:hover {
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-system-subtab-active,
+.aios-dashboard-root .aios-system-subtab-active:hover {
+  color: #fff;
+  background: var(--aios-grad);
+}
+
+/* ---------------------------------------------------------------------
+   Filter chips (shared by Projects status chips and Tasks category chips).
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.aios-dashboard-root .aios-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--aios-dim);
+  border: none;
+  border-radius: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-chip:hover {
+  color: var(--aios-text);
+  background: var(--aios-surface);
+}
+.aios-dashboard-root .aios-chip-active {
+  color: var(--aios-accent-hi);
+  background: rgba(139, 92, 246, 0.14);
+}
+.aios-dashboard-root .aios-chip-label {
+  text-transform: capitalize;
+}
+.aios-dashboard-root .aios-chip-count {
+  font-size: 10.5px;
+  color: var(--aios-faint);
+  background: var(--aios-surface-2);
+  border-radius: 0;
+  padding: 1px 6px;
+}
+.aios-dashboard-root .aios-chip-active .aios-chip-count {
+  color: var(--aios-dim);
+}
+
+/* Doing now strip inside a project card. */
+.aios-dashboard-root .aios-doing {
+  border-left: 2px solid var(--aios-wip);
+  background: var(--aios-surface-2);
+  border-radius: 0 8px 8px 0;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+}
+.aios-dashboard-root .aios-doing-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: var(--aios-wip);
+  margin-bottom: 4px;
+}
+
+/* Completed dropdown nested in a card / tasks tab. */
+.aios-dashboard-root .aios-completed {
+  margin-top: 12px;
+  border-top: 1px solid var(--aios-border);
+  padding-top: 8px;
+}
+.aios-dashboard-root .aios-completed-summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--aios-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+.aios-dashboard-root .aios-completed-summary::-webkit-details-marker {
+  display: none;
+}
+.aios-dashboard-root .aios-completed .aios-done-check {
+  color: var(--aios-done-color);
+}
+
+/* Tasks tab: chips + single Add button on one row. */
+.aios-dashboard-root .aios-tasks-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.aios-dashboard-root .aios-tasks-bar .aios-chips {
+  flex: 1 1 auto;
+}
+.aios-dashboard-root .aios-tasks-add {
+  flex: 0 0 auto;
+}
+.aios-dashboard-root .aios-tasks-add .aios-add {
+  margin-top: 0;
+}
+.aios-dashboard-root .aios-tasks-list {
+  gap: 3px;
+}
+
+/* Phase cards: nested collapsible cards inside a project card. */
+.aios-dashboard-root .aios-phase-card {
+  margin: 8px 0 0 0;
+  padding: 10px 12px;
+  background: transparent;
+  border-color: var(--aios-border);
+}
+.aios-dashboard-root .aios-phase-card:hover {
+  background: var(--aios-surface-2);
+}
+.aios-dashboard-root .aios-phase-card .aios-phase-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-phase-card .aios-card-head {
+  cursor: pointer;
+  align-items: center;
+  margin-bottom: 0;
+  gap: 12px;
+}
+
+/* Per-project view toggles in the header: ghost text buttons, visible only on
+   card-head hover (same reveal pattern as the open-note icon). They sit inline
+   with the progress bar so a collapsed card stays one row tall. Touch devices
+   always show them since there is no hover to reveal them on tap. */
+.aios-dashboard-root .aios-toggles {
+  display: flex;
+  gap: 2px;
+  margin-top: 0;
+  justify-content: flex-end;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.aios-dashboard-root .aios-proj-head:hover .aios-toggles,
+.aios-dashboard-root .aios-toggles:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .aios-dashboard-root .aios-toggles {
+    opacity: 1;
+  }
+}
+.aios-dashboard-root .aios-toggle {
+  font-size: 11px;
+  padding: 2px 7px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--aios-faint);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.aios-dashboard-root .aios-toggle:hover {
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-toggle-on {
+  background: transparent;
+  color: var(--aios-accent-hi);
+}
+
+.aios-dashboard-root .aios-proj-card {
+  padding: 10px 16px;
+  min-height: 0;
+}
+
+/* Drag-to-reorder (owner feedback 2026-08-30, desktop only --
+   Platform.isDesktop-gated in main.ts). Grip icon at the head's left edge,
+   cursor: grab at rest / grabbing while active. Dragged card dims in
+   place; the hovered drop target gets a 2px accent insertion line on
+   whichever edge (top/bottom) the cursor is closer to, matching the
+   dashboard's existing accent styling (same var(--aios-accent) as the
+   progress bar / active states elsewhere, not a new color). box-shadow,
+   not border: .aios-card already carries a 1px border on all four sides,
+   and an inset box-shadow layers the indicator on top without touching
+   that border's own color/width, so a card that is not currently a drop
+   target looks byte-for-byte the same as before this feature existed. */
+.aios-dashboard-root .aios-proj-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--aios-faint);
+  cursor: grab;
+  flex: 0 0 auto;
+  transition: color 140ms ease;
+}
+.aios-dashboard-root .aios-proj-drag-handle:active {
+  cursor: grabbing;
+}
+.aios-dashboard-root .aios-proj-drag-handle:hover {
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-proj-drag-handle svg {
+  width: 13px;
+  height: 13px;
+}
+.aios-dashboard-root .aios-proj-card-dragging {
+  opacity: 0.45;
+}
+.aios-dashboard-root .aios-proj-card-drop-before {
+  box-shadow: inset 0 2px 0 0 var(--aios-accent);
+}
+.aios-dashboard-root .aios-proj-card-drop-after {
+  box-shadow: inset 0 -2px 0 0 var(--aios-accent);
+}
+
+/* Bar + toggles inline on one row (was stacked; stacked reserved a second
+   line of height even while the toggles were hover-hidden). */
+.aios-dashboard-root .aios-proj-head .aios-head-right {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+}
+.aios-dashboard-root .aios-proj-head .aios-bar-wrap {
+  width: 190px;
+  flex: 0 0 auto;
+}
+
+/* Actions row variant: sits above the list, so the divider goes below it. */
+.aios-modal-actions {
+  margin-top: 6px;
+  margin-bottom: 4px;
+  padding-top: 0;
+  border-top: none;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--aios-border);
+}
+
+/* ---------------------------------------------------------------------
+   Usage tab
+--------------------------------------------------------------------- */
+/* Workflow attribution colors: 8 stable slots, indexed by
+   usageWorkflowColorIndex() in main.ts so a given workflow key always lands
+   on the same color regardless of sort order. Violet-anchored categorical
+   set with red/amber/blue/green accents so states stay readable. */
+.aios-dashboard-root {
+  --aios-workflow-0: var(--aios-p1);
+  --aios-workflow-1: var(--aios-p2);
+  --aios-workflow-2: var(--aios-p3);
+  --aios-workflow-3: var(--aios-accent);
+  --aios-workflow-4: var(--aios-grad-2);
+  --aios-workflow-5: var(--aios-done-color);
+  --aios-workflow-6: var(--aios-grad-4);
+  --aios-workflow-7: var(--aios-faint);
+}
+.aios-workflow-color-0 {
+  background: var(--aios-workflow-0);
+}
+.aios-workflow-color-1 {
+  background: var(--aios-workflow-1);
+}
+.aios-workflow-color-2 {
+  background: var(--aios-workflow-2);
+}
+.aios-workflow-color-3 {
+  background: var(--aios-workflow-3);
+}
+.aios-workflow-color-4 {
+  background: var(--aios-workflow-4);
+}
+.aios-workflow-color-5 {
+  background: var(--aios-workflow-5);
+}
+.aios-workflow-color-6 {
+  background: var(--aios-workflow-6);
+}
+.aios-workflow-color-7 {
+  background: var(--aios-workflow-7);
+}
+
+.aios-dashboard-root .aios-usage-workflow-bar {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--aios-track);
+}
+.aios-dashboard-root .aios-usage-workflow-segment {
+  height: 100%;
+}
+.aios-dashboard-root .aios-usage-workflow-legend {
+  margin-top: 8px;
+}
+
+.aios-dashboard-root .aios-usage-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.aios-dashboard-root .aios-usage-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Stat-card treatment, shared by the Usage tiles and the Today stat row:
+   radius-12 surface, 11px eyebrow label, 16px/700 tabular value. */
+.aios-dashboard-root .aios-usage-tile {
+  cursor: default;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 0;
+  min-width: 112px;
+}
+.aios-dashboard-root .aios-usage-tile:hover {
+  background: var(--aios-surface);
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-usage-tile .aios-health-tile-label {
+  color: var(--aios-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.aios-dashboard-root .aios-usage-tile .aios-health-tile-count {
+  color: var(--aios-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* Today-tab trend sparkline (build 2.9 slice 4): quiet by design, sits under
+   the spend tile's number. Thin grey line, no fill/axis/labels -- it must
+   not compete with the headline number above it. Empty when there's no
+   sparkline (renderSparklineSvg appends nothing), so it takes no visual
+   space rather than leaving a gap. */
+.aios-dashboard-root .aios-sparkline-slot {
+  margin-top: 2px;
+  line-height: 0;
+}
+.aios-dashboard-root .aios-sparkline-line {
+  fill: none;
+  stroke: var(--aios-faint);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.aios-dashboard-root .aios-usage-chart-wrap {
+  position: relative;
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  background: var(--aios-surface);
+  padding: 10px 6px 4px;
+}
+.aios-usage-svg {
+  display: block;
+}
+.aios-usage-gridline {
+  stroke: var(--aios-border);
+  stroke-width: 1;
+}
+.aios-usage-axis-label {
+  fill: var(--aios-dim);
+  font-size: 9px;
+}
+.aios-usage-bar {
+  fill: #9060d0;
+}
+.aios-usage-column-hit {
+  fill: transparent;
+  pointer-events: all;
+}
+.aios-dashboard-root .aios-usage-popup {
+  position: absolute;
+  z-index: 20;
+  box-sizing: border-box;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--aios-surface);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  box-shadow: 0 4px 16px #0003;
+  font-size: 12px;
+}
+.aios-dashboard-root .aios-usage-popup-header { flex: none; }
+.aios-dashboard-root .aios-usage-popup-models { min-height: 0; overflow-y: auto; }
+.aios-dashboard-root .aios-usage-popup-period { font-weight: 600; }
+.aios-dashboard-root .aios-usage-popup-total { margin: 4px 0 8px; }
+.aios-dashboard-root .aios-usage-popup-row { display: flex; justify-content: space-between; gap: 12px; }
+.aios-dashboard-root .aios-usage-popup-row span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.aios-dashboard-root .aios-usage-popup-row span:last-child { white-space: nowrap; }
+
+.aios-dashboard-root .aios-usage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-usage-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.aios-dashboard-root .aios-usage-legend-label {
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-usage-legend-cost {
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-usage-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.aios-dashboard-root .aios-usage-subhead {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--aios-faint);
+  margin-top: 4px;
+}
+
+/* Workflow spike alerts (build 2.9 slice 3): quiet by default -- the section
+   renders nothing when there's nothing to say. When present, a compact list
+   of one-line rows sits between the subhead and the share bar. Grey surface
+   like every other card; the accent dot + "new"/share-jump text are the
+   only purple in the section, since a spike is the one thing here meant to
+   draw the eye. */
+.aios-dashboard-root .aios-usage-spike-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 8px;
+}
+.aios-dashboard-root .aios-usage-spike-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--aios-surface);
+  border: 1px solid var(--aios-border);
+  border-left: 2px solid var(--aios-accent);
+  border-radius: 0;
+  font-size: 12px;
+}
+.aios-dashboard-root .aios-usage-spike-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--aios-accent);
+  flex-shrink: 0;
+}
+.aios-dashboard-root .aios-usage-spike-label {
+  color: var(--aios-text);
+  font-weight: 600;
+}
+.aios-dashboard-root .aios-usage-spike-detail {
+  color: var(--aios-accent-hi);
+  font-weight: 600;
+  margin-left: auto;
+}
+
+/* Skills section: show-more/less toggle under the per-invocation table. */
+.aios-dashboard-root .aios-usage-showmore {
+  margin-top: 6px;
+  padding: 3px 10px;
+  font-size: 11px;
+  color: var(--aios-faint);
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.aios-dashboard-root .aios-usage-showmore:hover {
+  color: var(--text-normal);
+  border-color: var(--aios-faint);
+}
+
+.aios-dashboard-root .aios-usage-table-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+}
+.aios-dashboard-root .aios-usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.aios-dashboard-root .aios-usage-table th,
+.aios-dashboard-root .aios-usage-table td {
+  padding: 7px 12px;
+  text-align: left;
+  border-bottom: 1px solid color-mix(in srgb, var(--aios-border) 60%, transparent);
+}
+.aios-dashboard-root .aios-usage-table th {
+  color: var(--aios-faint);
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  background: var(--aios-surface);
+}
+.aios-dashboard-root .aios-usage-table tr {
+  transition: background 140ms ease;
+}
+.aios-dashboard-root .aios-usage-table tbody tr:hover {
+  background: var(--aios-surface-2);
+}
+.aios-dashboard-root .aios-usage-table td {
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-usage-table tr:last-child td {
+  border-bottom: none;
+}
+.aios-dashboard-root .aios-usage-table-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+/* Reviewer M1/M2 (2026-08-05): a positional (:first-child /
+   :not(:first-child)) split broke as soon as a table's first flex child
+   was something OTHER than the name (renderUsageTable's dot-prefixed rows
+   put the colored dot first, the name second) -- the ellipsis rule landed
+   on the dot, and flex-shrink:0 landed on the NAME, which then overflowed
+   past the cell edge instead of ever truncating (measured: 2/5 workflow
+   names bled past their column at 900px). Every render site now tags the
+   actual name element with this class explicitly, so the rule targets the
+   right element regardless of what else shares the row (a dot, a badge, a
+   suffix) or in what order. `title` is set in main.ts on every such
+   element unconditionally (not just when actually truncated), so the full
+   name is always hover-recoverable, truncated or not. */
+.aios-dashboard-root .aios-usage-table-name-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aios-dashboard-root .aios-usage-table-name > .aios-usage-dot {
+  flex-shrink: 0;
+}
+
+/* Column alignment (Phase 1 System-browser range toggle, 2026-08-04;
+   re-fixed per Reviewer M2, 2026-08-04 -- the first attempt below was
+   MEASURED to still misalign, see main.ts's USAGE_BREAKDOWN_TOTAL_COLUMNS
+   comment for why per-table percentage math can never make this work).
+   Every breakdown table (workflows, skills, and any future one) now renders
+   the SAME NUMBER of columns (main.ts pads a shorter table's rows with
+   blank trailing cells), so a single set of nth-child width rules applies
+   identically to every table -- there is no per-table variance left for
+   two tables to disagree about, and table-layout:fixed has nothing to
+   redistribute because the declared widths already sum to exactly 100%
+   for every table, always. */
+.aios-dashboard-root .aios-usage-breakdown-table {
+  table-layout: fixed;
+}
+.aios-dashboard-root .aios-usage-breakdown-table th:first-child,
+.aios-dashboard-root .aios-usage-breakdown-table td:first-child {
+  width: 24%;
+  text-align: left;
+}
+/* Reviewer M1 (2026-08-05, measured): a table-related box (the parent
+   <tr>) requires a table-cell child; a real <td> styled display:flex is no
+   longer an "internal table" display, so the browser inserts an ANONYMOUS
+   table-cell wrapper around it to satisfy that structural rule. The
+   anonymous wrapper is correctly sized to 32% of the table by the rule
+   above (that's a real DOM/CSS-generated box, invisible to devtools'
+   element picker, which is why this was easy to miss) -- but the selector
+   above ALSO still matches the actual <td> inside it (selectors match DOM
+   structure, not computed display), so `width: 32%` applies a SECOND time,
+   now resolving against the anonymous wrapper's width as ITS containing
+   block: 32% of 32% ~= 10%, exactly the ~126px-in-a-318px-column shrinkage
+   measured. This rule cancels the compounding by pinning the flex td to
+   fill whatever containing block it actually lands in. Needs to OUTRANK
+   the rule above on specificity (not just source order), since both target
+   the same element and the browser doesn't care which one "looks more
+   like the real fix" -- the extra `tbody` type selector does that (4
+   selector components vs. 3 above), so this never depends on staying
+   later in the file. */
+.aios-dashboard-root .aios-usage-breakdown-table tbody td.aios-usage-table-name {
+  width: 100%;
+}
+.aios-dashboard-root .aios-usage-breakdown-table th:nth-child(2),
+.aios-dashboard-root .aios-usage-breakdown-table td:nth-child(2),
+.aios-dashboard-root .aios-usage-breakdown-table th:nth-child(3),
+.aios-dashboard-root .aios-usage-breakdown-table td:nth-child(3),
+.aios-dashboard-root .aios-usage-breakdown-table th:nth-child(4),
+.aios-dashboard-root .aios-usage-breakdown-table td:nth-child(4),
+.aios-dashboard-root .aios-usage-breakdown-table th:nth-child(5),
+.aios-dashboard-root .aios-usage-breakdown-table td:nth-child(5) {
+  width: 9%;
+  text-align: right;
+}
+.aios-dashboard-root .aios-usage-breakdown-table th:nth-child(6),
+.aios-dashboard-root .aios-usage-breakdown-table td:nth-child(6) {
+  width: 12%;
+  text-align: right;
+}
+.aios-dashboard-root .aios-usage-breakdown-table th:nth-child(7),
+.aios-dashboard-root .aios-usage-breakdown-table td:nth-child(7) {
+  width: 7%;
+  text-align: right;
+}
+.aios-dashboard-root .aios-usage-breakdown-table th:nth-child(8),
+.aios-dashboard-root .aios-usage-breakdown-table td:nth-child(8) {
+  width: 6%;
+  text-align: right;
+}
+.aios-dashboard-root .aios-usage-breakdown-table th:nth-child(9),
+.aios-dashboard-root .aios-usage-breakdown-table td:nth-child(9) {
+  width: 15%;
+  text-align: right;
+}
+.aios-dashboard-root .aios-usage-table-name-suffix {
+  color: var(--aios-faint);
+  font-size: 10.5px;
+  margin-left: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------------------
+   Ops map tab: deterministic layered SVG graph.
+--------------------------------------------------------------------- */
+.aios-dashboard-root {
+  --aios-opsmap-agent: var(--aios-accent);
+  --aios-opsmap-workflow: var(--aios-p3);
+  --aios-opsmap-sop: var(--aios-done-color);
+  --aios-opsmap-guideline: var(--aios-p2);
+  --aios-opsmap-skill: var(--aios-dim);
+  --aios-opsmap-skill-summary: var(--aios-faint);
+}
+
+.aios-dashboard-root .aios-opsmap-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aios-dashboard-root .aios-opsmap-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  background: var(--aios-surface);
+  padding: 4px 6px 10px;
+}
+
+.aios-dashboard-root .aios-opsmap-headers {
+  position: relative;
+  height: 26px;
+}
+.aios-dashboard-root .aios-opsmap-header {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 12px;
+}
+.aios-dashboard-root .aios-opsmap-header-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-opsmap-header-count {
+  font-size: 11px;
+  color: var(--aios-faint);
+}
+
+.aios-dashboard-root .aios-opsmap-svg-wrap {
+  overflow: visible;
+}
+.aios-opsmap-svg {
+  display: block;
+}
+
+.aios-opsmap-node-rect {
+  fill: var(--aios-surface-2);
+  stroke: var(--aios-border);
+  stroke-width: 1;
+  rx: 8;
+}
+.aios-opsmap-node-accent {
+  fill: var(--aios-opsmap-skill);
+}
+.aios-opsmap-node-agent .aios-opsmap-node-accent {
+  fill: var(--aios-opsmap-agent);
+}
+.aios-opsmap-node-workflow .aios-opsmap-node-accent {
+  fill: var(--aios-opsmap-workflow);
+}
+.aios-opsmap-node-sop .aios-opsmap-node-accent {
+  fill: var(--aios-opsmap-sop);
+}
+.aios-opsmap-node-guideline .aios-opsmap-node-accent {
+  fill: var(--aios-opsmap-guideline);
+}
+.aios-opsmap-node-skill .aios-opsmap-node-accent {
+  fill: var(--aios-opsmap-skill);
+}
+.aios-opsmap-node-skill-summary .aios-opsmap-node-rect {
+  stroke-dasharray: 3 2;
+}
+.aios-opsmap-node-skill-summary .aios-opsmap-node-accent {
+  fill: var(--aios-opsmap-skill-summary);
+}
+.aios-opsmap-node-label {
+  fill: var(--aios-text);
+  font-size: 11px;
+}
+.aios-opsmap-node {
+  cursor: pointer;
+}
+.aios-opsmap-node-skill-summary {
+  cursor: default;
+}
+.aios-opsmap-node-rect,
+.aios-opsmap-node-accent,
+.aios-opsmap-node-label {
+  transition: opacity 140ms ease;
+}
+
+.aios-opsmap-edge {
+  stroke: var(--aios-dim);
+  stroke-width: 1;
+  opacity: 0.07;
+  transition: opacity 140ms ease, stroke 140ms ease;
+}
+
+/* Hover highlight: bring the hovered node's edges + connected nodes to full
+   opacity, dim everything else. */
+.aios-opsmap-svg.aios-opsmap-hovering .aios-opsmap-node:not(.aios-opsmap-node-active) .aios-opsmap-node-rect,
+.aios-opsmap-svg.aios-opsmap-hovering .aios-opsmap-node:not(.aios-opsmap-node-active) .aios-opsmap-node-accent,
+.aios-opsmap-svg.aios-opsmap-hovering .aios-opsmap-node:not(.aios-opsmap-node-active) .aios-opsmap-node-label {
+  opacity: 0.3;
+}
+.aios-opsmap-svg.aios-opsmap-hovering .aios-opsmap-edge {
+  opacity: 0.06;
+}
+.aios-opsmap-svg.aios-opsmap-hovering .aios-opsmap-edge.aios-opsmap-edge-active {
+  opacity: 0.9;
+  stroke: var(--aios-accent-hi);
+}
+
+/* ---------------------------------------------------------------------
+   Today tab
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-today-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.aios-dashboard-root .aios-today-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--aios-faint);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+/* Quick capture: one-line input + icon-button (inside the field, right side),
+   Enter submits. */
+.aios-dashboard-root .aios-quick-capture-row {
+  display: flex;
+}
+.aios-dashboard-root .aios-quick-capture-input-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+}
+.aios-dashboard-root .aios-quick-capture-input {
+  width: 100%;
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 8px 40px 8px 12px;
+  font-size: 13px;
+  transition: border-color 140ms ease;
+}
+.aios-dashboard-root .aios-quick-capture-input:focus {
+  outline: none;
+  border-color: var(--aios-accent);
+}
+.aios-dashboard-root .aios-quick-capture-btn {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  margin-top: 0;
+  border: none;
+  border-radius: 0;
+  background: var(--aios-surface);
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-quick-capture-btn:hover {
+  color: #fff;
+  background: var(--aios-grad);
+  border-color: transparent;
+}
+.aios-dashboard-root .aios-quick-capture-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Compact stat row: today's spend, intake backlog, automation summary. */
+.aios-dashboard-root .aios-today-stats {
+  margin-bottom: 0;
+}
+.aios-dashboard-root .aios-today-auto-tile {
+  cursor: pointer;
+}
+.aios-dashboard-root .aios-today-guardrail:empty {
+  display: none;
+}
+
+/* Spend guardrail warning tile (Today tab and Usage tab). */
+.aios-dashboard-root .aios-budget-warn {
+  background: rgba(249, 112, 102, 0.12);
+  border: 1px solid rgba(249, 112, 102, 0.4);
+  border-radius: 0;
+  color: var(--aios-p1);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+
+/* ---------------------------------------------------------------------
+   Coordination panel (Projects tab, GL-011 -- moved off the Today tab
+   2026-08-29 per owner feedback: "this should live in the project not the
+   today tab"). No card/chevron of its own any more: pills sit inline in
+   the project card's head row (.aios-coord-pills reused there), and the
+   group content (.aios-coord-inline) sits at the top of the project card's
+   own body, visibility governed entirely by the project card's expand
+   state. An ACTIVE SESSIONS group and an OPEN QUESTIONS group, each
+   omitted (not empty-stated) when it has nothing to show.
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-coord-inline:not(:empty) {
+  margin-bottom: 16px;
+}
+.aios-dashboard-root .aios-coord-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.aios-dashboard-root .aios-coord-stale-pill {
+  color: var(--aios-p1);
+  background: rgba(249, 112, 102, 0.14);
+}
+/* tsk-2026-09-03-002 step 5: untrustworthy-ledger-parse affordances. Same
+   semantic color as the stale pill / health-tile-warn (--aios-p1), on
+   purpose -- this is the same "something needs a human's attention" meaning,
+   not a new color language. */
+.aios-dashboard-root .aios-coord-warning-pill {
+  color: var(--aios-p1);
+  background: rgba(249, 112, 102, 0.14);
+}
+.aios-dashboard-root .aios-coord-group-warning {
+  border-left: 2px solid var(--aios-p1);
+  padding-left: 8px;
+}
+.aios-dashboard-root .aios-coord-group-warning .aios-coord-group-label {
+  color: var(--aios-p1);
+}
+.aios-dashboard-root .aios-coord-warning-line {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--aios-p1);
+  margin-bottom: 4px;
+}
+.aios-dashboard-root .aios-coord-warning-line:last-child {
+  margin-bottom: 0;
+}
+.aios-dashboard-root .aios-coord-group {
+  margin-bottom: 14px;
+}
+.aios-dashboard-root .aios-coord-group:last-child {
+  margin-bottom: 0;
+}
+.aios-dashboard-root .aios-coord-group-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--aios-faint);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+/* OPEN QUESTIONS group: collapsible, collapsed by default. Standard
+   chevron treatment -- same rotate-on-.aios-expanded mechanism as a
+   project/phase card head, just scoped to .aios-coord-group-questions
+   instead of .aios-card. ACTIVE SESSIONS above is unchanged: a plain
+   .aios-coord-group-label with no head/chevron, always shown. */
+.aios-dashboard-root .aios-coord-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.aios-dashboard-root .aios-coord-group-head .aios-coord-group-label {
+  margin-bottom: 0;
+}
+.aios-dashboard-root .aios-coord-group-questions .aios-coord-group-body {
+  display: none;
+}
+.aios-dashboard-root .aios-coord-group-questions.aios-expanded .aios-coord-group-body {
+  display: block;
+  margin-top: 8px;
+}
+.aios-dashboard-root .aios-coord-group-questions.aios-expanded .aios-coord-group-head .aios-chevron {
+  transform: rotate(90deg);
+}
+
+/* Active sessions: session name, branch, last-update, stale flag. */
+.aios-dashboard-root .aios-coord-session-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 6px;
+  border-left: 2px solid transparent;
+  font-size: 12.5px;
+}
+.aios-dashboard-root .aios-coord-session-stale {
+  border-left-color: var(--aios-p1);
+  background: rgba(249, 112, 102, 0.06);
+}
+.aios-dashboard-root .aios-coord-session-name {
+  color: var(--aios-text);
+  font-weight: 600;
+}
+.aios-dashboard-root .aios-coord-session-branch {
+  color: var(--aios-dim);
+  font-family: var(--font-monospace, monospace);
+  font-size: 11.5px;
+}
+.aios-dashboard-root .aios-coord-session-updated {
+  color: var(--aios-faint);
+  font-size: 11px;
+  margin-left: auto;
+}
+
+/* Open questions: a muted surface box per question ("incoming") with a
+   faint left accent. Collapsed by default to the head row (title + Q-id/
+   date + "answered" pill); clicking the HEAD expands it to reveal the body
+   (CONTEXT + YOUR ANSWER) below. Only the head is the click target (cursor:
+   pointer lives there, not on the whole question box) -- Reviewer finding
+   2026-08-30: with the toggle on the whole box, clicking or selecting text
+   in CONTEXT or in the answer block's padding collapsed the question out
+   from under the owner. The Q-id link (a head descendant) still needs its own
+   stopPropagation in main.ts so it opens the file instead of toggling; the
+   answer textarea and Save button no longer need one, since they live in
+   the body, a sibling of head, and a click there never reaches head's
+   listener. The gap BETWEEN question entries (margin-bottom here) is
+   deliberately larger than the gap between a question's head and its own
+   body (.aios-coord-question-body's margin-top), so each Q+A pair reads as
+   one unit and separate questions read as separate units. */
+.aios-dashboard-root .aios-coord-question {
+  background: var(--aios-surface-2);
+  border: 1px solid var(--aios-border);
+  border-left: 2px solid var(--aios-border-hi);
+  padding: 10px 12px;
+  margin-bottom: 16px;
+}
+.aios-dashboard-root .aios-coord-question:last-child {
+  margin-bottom: 0;
+}
+.aios-dashboard-root .aios-coord-question-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  cursor: pointer;
+}
+.aios-dashboard-root .aios-coord-question-title {
+  color: var(--aios-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.aios-dashboard-root .aios-coord-question-meta {
+  color: var(--aios-faint);
+  font-size: 11px;
+  cursor: pointer;
+}
+.aios-dashboard-root .aios-coord-question-meta:hover {
+  color: var(--aios-white);
+  text-decoration: underline;
+}
+.aios-dashboard-root .aios-coord-answered-pill {
+  color: var(--aios-done-color);
+  background: rgba(64, 214, 154, 0.12);
+}
+
+/* Body: CONTEXT then YOUR ANSWER, hidden until the question expands.
+   Context reads as background info, not a second question -- small, muted
+   type, no accent border of its own (it stays visually part of the same
+   "incoming" question box as the head above it). Omitted entirely when the
+   question has no Context field. */
+.aios-dashboard-root .aios-coord-question-body {
+  display: none;
+}
+.aios-dashboard-root .aios-coord-question.aios-expanded .aios-coord-question-body {
+  display: block;
+  margin-top: 8px;
+}
+.aios-dashboard-root .aios-coord-question-context {
+  color: var(--aios-dim);
+  font-size: 11.5px;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+
+/* The answer: a visually distinct sub-block offset/indented under its
+   question, tinted a DIFFERENT hue (green/positive -- same accent as the
+   "answered" pill above, never the red used for stale) than the question's
+   neutral-grey box, so "what the owner wrote" reads as theirs at a
+   glance. No margin-top of its own: .aios-coord-question-body already
+   supplies the head-to-body gap, and .aios-coord-question-context (when
+   present) already supplies its own margin-bottom before this block, so
+   the answer sits flush under whichever one is its immediate predecessor. */
+.aios-dashboard-root .aios-coord-answer-block {
+  margin-left: 14px;
+  padding: 8px 10px;
+  background: rgba(64, 214, 154, 0.06);
+  border: 1px solid rgba(64, 214, 154, 0.18);
+  border-left: 2px solid var(--aios-done-color);
+}
+.aios-dashboard-root .aios-coord-answer-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--aios-done-color);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.aios-dashboard-root .aios-coord-answer-row {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+.aios-dashboard-root .aios-coord-answer-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--aios-surface);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: none;
+  overflow-y: auto;
+  /* box-sizing: border-box makes this an exact, self-contained floor: two
+     text lines at 12.5px/1.45 (~36px) plus the 6px top/bottom padding plus
+     the 1px top/bottom border, all included in the 50px. Without this a
+     JS-set inline height of 0 (see autoGrowCoordinationTextarea -- a
+     textarea inside a collapsed .aios-card-body's display:none subtree
+     measures scrollHeight 0) renders as a ~0-height sliver until the next
+     input event, which is exactly what a fresh dashboard open + expanding
+     a participating project card hit by default. */
+  box-sizing: border-box;
+  min-height: 50px;
+  max-height: 220px;
+  transition: border-color 140ms ease;
+}
+.aios-dashboard-root .aios-coord-answer-input:focus {
+  outline: none;
+  border-color: var(--aios-accent);
+}
+.aios-dashboard-root .aios-coord-answer-save {
+  flex: 0 0 auto;
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-coord-answer-save:hover {
+  border-color: var(--aios-accent);
+  color: var(--aios-white);
+}
+
+/* ---------------------------------------------------------------------
+   Responsive
+--------------------------------------------------------------------- */
+@media (max-width: 560px) {
+  .aios-dashboard-root {
+    padding: 14px 12px 32px;
+  }
+  .aios-dashboard-root .aios-header {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  .aios-dashboard-root .aios-stat {
+    white-space: normal;
+  }
+  .aios-dashboard-root .aios-head-right {
+    width: 130px;
+  }
+  .aios-dashboard-root .aios-proj-head .aios-head-right {
+    width: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+  }
+  .aios-dashboard-root .aios-proj-head .aios-bar-wrap {
+    width: 130px;
+  }
+}
+
+/* =====================================================================
+   Design r3 overrides (build 2.8). Later rules at equal specificity win,
+   so this layer reshapes the app shell without touching the rules above.
+   ===================================================================== */
+
+/* Slim app bar: small solid-accent square mark, title + eyebrow inline. */
+.aios-dashboard-root .aios-header {
+  padding-bottom: 10px;
+  margin-bottom: 20px;
+  gap: 10px;
+}
+.aios-dashboard-root .aios-app-mark {
+  width: 14px;
+  height: 14px;
+  background: var(--aios-accent);
+}
+.aios-dashboard-root .aios-app-mark svg {
+  display: none;
+}
+.aios-dashboard-root .aios-title-block {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+}
+.aios-dashboard-root .aios-header h1 {
+  font-size: 15px;
+}
+
+/* Systems status control in the app bar. */
+.aios-dashboard-root .aios-sys-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  background: transparent;
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  color: var(--aios-dim);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-sys-status:hover {
+  color: var(--aios-text);
+  border-color: var(--aios-border-hi);
+  background: var(--aios-surface-2);
+}
+.aios-dashboard-root .aios-sys-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--aios-done-color);
+  flex: 0 0 auto;
+}
+.aios-dashboard-root .aios-sys-status-issues {
+  color: var(--aios-p1);
+  border-color: rgba(249, 112, 102, 0.35);
+}
+.aios-dashboard-root .aios-sys-status-issues .aios-sys-dot {
+  background: var(--aios-p1);
+}
+
+/* Tabs: sharp underline row, no pills, no fills. */
+.aios-dashboard-root .aios-tabs {
+  display: flex;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: 22px;
+  overflow-x: auto;
+}
+.aios-dashboard-root .aios-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--aios-dim);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 12px 9px;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.aios-dashboard-root .aios-tab:hover {
+  color: var(--aios-text);
+  background: transparent;
+}
+.aios-dashboard-root .aios-tab-active,
+.aios-dashboard-root .aios-tab-active:hover {
+  background: transparent;
+  color: var(--aios-text);
+  border-bottom-color: var(--aios-accent);
+  box-shadow: none;
+}
+
+/* Systems drawer: right-side panel inside the dashboard root. */
+.aios-dashboard-root {
+  position: relative;
+}
+.aios-dashboard-root .aios-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(380px, 92%);
+  background: var(--aios-surface);
+  border-left: 1px solid var(--aios-border-hi);
+  padding: 14px 16px 24px;
+  overflow-y: auto;
+  z-index: 40;
+}
+.aios-dashboard-root .aios-drawer:focus {
+  outline: none;
+}
+.aios-dashboard-root .aios-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--aios-border);
+}
+.aios-dashboard-root .aios-drawer-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-drawer .aios-health-strip,
+.aios-dashboard-root .aios-drawer .aios-auto-strip {
+  flex-direction: column;
+  align-items: stretch;
+}
+.aios-dashboard-root .aios-drawer .aios-health-tile,
+.aios-dashboard-root .aios-drawer .aios-auto-tile {
+  justify-content: flex-start;
+}
+
+/* DOING NOW: no tinted panel; the accent left rail on rows is the signal. */
+.aios-dashboard-root .aios-doing-now,
+.aios-dashboard-root .aios-today-doing {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+/* Usage tab body: everything below the period bar (tiles, chart, models
+   breakdown, workflows, skills, projects). */
+.aios-dashboard-root .aios-usage-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 10px;
+}
+
+/* Usage period bar (Phase 1 System-browser range toggle, 2026-08-04;
+   header/tabs restructure, 2026-08): no longer position:sticky -- it is a
+   normal-flow child of .aios-chrome (see the .aios-dashboard-root comment
+   for why), which is itself a non-scrolling flex child sitting above
+   .aios-scroll, so it stays visible for exactly the same structural reason
+   the tab bar does, with no z-index/containing-block tricks needed. One
+   compact row (owner's real-app report: the old two-row stacked layout was
+   too tall) -- label, date range, and range/paging controls all share a
+   single flex row, right-aligned via .aios-usage-controls' own spacer. */
+.aios-dashboard-root .aios-usage-periodbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--aios-border);
+}
+.aios-dashboard-root .aios-usage-periodbar-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.aios-dashboard-root .aios-usage-periodbar .aios-usage-controls {
+  flex: 1 1 auto;
+}
+.aios-dashboard-root .aios-usage-period-label {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-usage-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.aios-dashboard-root .aios-usage-window-label {
+  font-size: 12px;
+  color: var(--aios-dim);
+  font-variant-numeric: tabular-nums;
+  min-width: 110px;
+}
+.aios-dashboard-root .aios-usage-controls-spacer {
+  flex: 1 1 auto;
+}
+.aios-dashboard-root .aios-usage-range {
+  display: inline-flex;
+  border: 1px solid var(--aios-border);
+}
+.aios-dashboard-root .aios-usage-range-btn {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--aios-border);
+  border-radius: 0;
+  color: var(--aios-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+.aios-dashboard-root .aios-usage-range-btn:last-child {
+  border-right: none;
+}
+.aios-dashboard-root .aios-usage-range-btn:hover {
+  color: var(--aios-text);
+  background: var(--aios-surface-2);
+}
+.aios-dashboard-root .aios-usage-range-on,
+.aios-dashboard-root .aios-usage-range-on:hover {
+  background: var(--aios-accent);
+  color: #fff;
+}
+.aios-dashboard-root .aios-usage-nav {
+  display: inline-flex;
+  gap: 4px;
+}
+.aios-dashboard-root .aios-usage-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.aios-dashboard-root .aios-usage-chart-host {
+  width: 100%;
+}
+
+/* Drawer contrast fix (2.8.1): the expanded detail card used the same grey
+   as the drawer behind it, so it read as transparent and its text sank in.
+   Inside the drawer, detail cards step DOWN to the page bg with a stronger
+   border, and labels step up one contrast level. */
+.aios-dashboard-root .aios-drawer .aios-auto-detail {
+  background: var(--aios-bg);
+  border-color: var(--aios-border-hi);
+}
+.aios-dashboard-root .aios-drawer .aios-auto-detail-label {
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-drawer .aios-auto-detail-value {
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-drawer .aios-health-tile,
+.aios-dashboard-root .aios-drawer .aios-auto-tile {
+  background: var(--aios-bg);
+}
+/* Belt and braces: the health/task modals stay opaque even if the :has()
+   direct-child match ever misses (older installer, DOM change). */
+.modal .aios-modal {
+  background: var(--aios-surface);
+}
+
+/* Modal token scope (2.8.2). Obsidian mounts modals at the app root, OUTSIDE
+   .aios-dashboard-root, so every var(--aios-*) inside a modal resolved to
+   nothing: transparent background, unstyled text (owner's report: systems
+   cards mid-screen with transparent bg). Mirror the tokens onto the modal
+   scope; values must stay in sync with the block at the top of this file. */
+.aios-modal,
+.modal:has(> .aios-modal) {
+  --aios-bg: #101010;
+  --aios-surface: #171717;
+  --aios-surface-2: #1f1f1f;
+  --aios-track: #0c0c0c;
+  --aios-border: #262626;
+  --aios-border-hi: #3a3a3a;
+  --aios-accent: var(--interactive-accent, #8b5cf6);
+  --aios-accent-hi: #a78bfa;
+  --aios-grad: var(--aios-accent);
+  --aios-text: #ececec;
+  --aios-dim: #9a9a9a;
+  --aios-faint: #5f5f5f;
+  --aios-panel: var(--aios-surface);
+  --aios-panel-2: var(--aios-surface-2);
+  --aios-purple: var(--aios-accent);
+  --aios-white: #fff;
+  --aios-foot-color: var(--aios-faint);
+  --aios-p1: #f97066;
+  --aios-p2: #f7b955;
+  --aios-p3: #6ca7f4;
+  --aios-p4: #5f5f5f;
+  --aios-done-color: #40d69a;
+  --aios-wip: #a78bfa;
+}
+/* With tokens now resolvable, paint the modal shell explicitly. */
+.modal:has(> .aios-modal) {
+  background: var(--aios-surface);
+  border: 1px solid var(--aios-border-hi);
+  border-radius: 0;
+  color: var(--aios-text);
+}
+.modal .aios-modal {
+  background: var(--aios-surface);
+  color: var(--aios-text);
+}
+
+/* ---------------------------------------------------------------------
+   System tab (build 2026-08-04): Skills section this phase; Agents and
+   Workflows/SOPs land as sibling .aios-system-section blocks in later
+   phases. New region -- does not touch the Usage-tab rules above it
+   (.aios-usage-table-wrap / .aios-usage-table / .aios-usage-breakdown-table
+   etc. are reused read-only via the shared class names, never edited).
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-system-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.aios-dashboard-root .aios-system-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.aios-dashboard-root .aios-system-section-placeholder .aios-empty {
+  padding: 10px 0;
+}
+.aios-dashboard-root .aios-system-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+/* Reviewer M5 (2026-08-04): honest window caption next to the section
+   title so Cost/Runs are never mistaken for the Usage tab's range-scoped
+   numbers -- those follow the 1d/7d/30d/All toggle, these are a fixed
+   export window. */
+.aios-dashboard-root .aios-system-skills-usage-caption {
+  color: var(--aios-faint);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.aios-dashboard-root .aios-system-skills-filter {
+  display: flex;
+}
+.aios-dashboard-root .aios-system-skills-filter-input {
+  width: 100%;
+  max-width: 420px;
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  transition: border-color 140ms ease;
+}
+.aios-dashboard-root .aios-system-skills-filter-input:focus {
+  outline: none;
+  border-color: var(--aios-accent);
+}
+.aios-dashboard-root .aios-system-skills-count {
+  color: var(--aios-faint);
+  font-size: 11px;
+}
+.aios-dashboard-root .aios-system-skills-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* System Skills emits six real columns (Skill, Cost, Runs, Description,
+   Used by, Avg/run), unlike the nine-column Usage breakdown table. Its
+   closed six-column map deliberately preserves the readable text columns and
+   sums to 100%; it does not claim cross-table Cost alignment with Models.
+   The separate selectors also prevent the global nine-column map from
+   redistributing this six-cell table into deceptive widths. */
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table th:first-child,
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table td:first-child {
+  width: 32%;
+  text-align: left;
+}
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table th:nth-child(2),
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table td:nth-child(2),
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table th:nth-child(3),
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table td:nth-child(3) {
+  width: 15%;
+  text-align: right;
+}
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table th:nth-child(4),
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table td:nth-child(4) {
+  width: 20%;
+  text-align: left;
+  white-space: normal;
+}
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table th:nth-child(5),
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table td:nth-child(5) {
+  width: 10%;
+  text-align: left;
+  white-space: normal;
+}
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table th:nth-child(6),
+.aios-dashboard-root .aios-usage-breakdown-table.aios-system-skills-table td:nth-child(6) {
+  width: 8%;
+  text-align: right;
+}
+.aios-dashboard-root .aios-system-skills-desc {
+  color: var(--aios-dim);
+}
+.aios-dashboard-root .aios-system-skill-usedby-link {
+  color: var(--aios-accent-hi);
+  text-decoration: none;
+}
+.aios-dashboard-root .aios-system-skill-usedby-link:hover {
+  text-decoration: underline;
+}
+.aios-dashboard-root .aios-system-skill-usedby-more {
+  margin-left: 4px;
+  padding: 0 4px;
+  font-size: 10.5px;
+  color: var(--aios-faint);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+.aios-dashboard-root .aios-system-skill-usedby-more:hover {
+  color: var(--aios-text);
+  text-decoration: underline;
+}
+
+/* Origin badge (Reviewer M3, 2026-08-04): 220+ skills now come from three
+   different sources (~/.claude/skills, an installed plugin's own skills/,
+   the vault's .claude/commands/*.md); a small text badge next to the name
+   keeps that legible without a dedicated column. */
+.aios-dashboard-root .aios-system-skill-origin-badge {
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid var(--aios-border);
+  color: var(--aios-faint);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.aios-dashboard-root .aios-system-skill-origin-plugin {
+  color: var(--aios-p3);
+  border-color: color-mix(in srgb, var(--aios-p3) 40%, var(--aios-border));
+}
+.aios-dashboard-root .aios-system-skill-origin-command {
+  color: var(--aios-accent-hi);
+  border-color: color-mix(in srgb, var(--aios-accent-hi) 40%, var(--aios-border));
+}
+
+.aios-dashboard-root .aios-system-skills-group {
+  border: 1px solid var(--aios-border);
+}
+.aios-dashboard-root .aios-system-skills-group-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--aios-surface);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+  color: var(--aios-text);
+  font-size: 12px;
+}
+.aios-dashboard-root .aios-system-skills-group-head:hover {
+  background: var(--aios-surface-2);
+}
+.aios-dashboard-root .aios-system-skills-group-open {
+  border-bottom: 1px solid var(--aios-border);
+}
+.aios-dashboard-root .aios-system-skills-group-label {
+  font-weight: 500;
+}
+.aios-dashboard-root .aios-system-skills-group-toggle {
+  color: var(--aios-faint);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ---------------------------------------------------------------------
+   System tab: Agents section (Phase 3, 2026-08-05). Reuses the Skills
+   section's table/column/badge/used-by classes for alignment (design
+   decision 3: common columns line up across every breakdown table); only
+   the agent-specific pieces (model badge, contract link, available-hires
+   block) get their own rules here.
+--------------------------------------------------------------------- */
+.aios-dashboard-root .aios-agent-roster, .aios-dashboard-root .aios-agent-model-inventory { container-type: inline-size; }
+.aios-dashboard-root .aios-agent-roster { display: grid; gap: 8px; }
+.aios-dashboard-root .aios-agent-card { display: grid; grid-template-columns: minmax(160px, .72fr) minmax(0, 1.7fr) 220px; grid-template-areas: "identity model usage" "links links links"; gap: 10px 14px; align-items: start; padding: 10px 12px; border: 1px solid var(--aios-border); background: var(--aios-surface); min-width: 0; }
+.aios-dashboard-root .aios-agent-card:hover { border-color: var(--aios-border-hi); }
+.aios-dashboard-root .aios-agent-identity { grid-area: identity; min-width: 0; }
+.aios-dashboard-root .aios-system-agent-name-link, .aios-dashboard-root .aios-system-agent-name { color: var(--aios-text); font-weight: 650; font-size: 15px; text-decoration: none; }
+.aios-dashboard-root .aios-system-agent-name-link:hover { color: var(--aios-accent-hi); text-decoration: underline; }
+.aios-dashboard-root .aios-agent-role { margin-top: 4px; color: var(--aios-dim); font-size: 12px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aios-dashboard-root .aios-agent-model-area { grid-area: model; min-width: 0; }
+.aios-dashboard-root .aios-agent-model-configured { color: var(--aios-text); font-weight: 600; overflow-wrap: anywhere; }
+.aios-dashboard-root .aios-agent-model-configured.is-missing { color: var(--aios-p1); font-weight: 700; }
+.aios-dashboard-root .aios-agent-model-configured.is-inherit { color: var(--aios-p2); }
+.aios-dashboard-root .aios-agent-model-used { color: var(--aios-dim); font-size: 11px; overflow-wrap: anywhere; }
+.aios-dashboard-root .aios-agent-model-table { display: grid; gap: 0; margin-top: 6px; min-width: 0; }
+.aios-dashboard-root .aios-agent-model-table-row { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.2fr) minmax(0, 2fr); gap: 8px; padding: 5px 0; border-top: 1px solid var(--aios-border); align-items: baseline; min-width: 0; font-size: 12px; }
+.aios-dashboard-root .aios-agent-model-table-row.is-head { color: var(--aios-faint); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; }
+.aios-dashboard-root .aios-agent-model-table-row.is-missing { background: color-mix(in srgb, var(--aios-p1) 10%, transparent); }
+.aios-dashboard-root .aios-agent-model-history { margin-top: 10px; color: var(--aios-faint); font-size: 11px; }
+.aios-dashboard-root .aios-agent-model-history summary { cursor: pointer; width: fit-content; }
+@container (max-width: 460px) { .aios-dashboard-root .aios-agent-model-table-row { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.aios-dashboard-root .aios-agent-model-readonly { color: var(--aios-faint); font-size: 11px; overflow-wrap: anywhere; }
+.aios-dashboard-root .aios-agent-usage { grid-area: usage; display: grid; grid-template-columns: repeat(3, minmax(42px, 1fr)); gap: 7px; text-align: right; font-variant-numeric: tabular-nums; align-self: center; padding-top: 2px; }
+.aios-dashboard-root .aios-agent-usage-stat { display: grid; gap: 2px; color: var(--aios-faint); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
+.aios-dashboard-root .aios-agent-usage-stat strong { color: var(--aios-text); font-size: 12px; font-weight: 550; letter-spacing: 0; text-transform: none; }
+.aios-dashboard-root .aios-agent-links { grid-area: links; color: var(--aios-faint); font-size: 11px; min-width: 0; }
+.aios-dashboard-root .aios-agent-links summary { cursor: pointer; width: fit-content; }
+.aios-dashboard-root .aios-agent-links-list { padding-top: 6px; overflow-wrap: anywhere; }
+@container (max-width: 720px) { .aios-dashboard-root .aios-agent-card { grid-template-columns: 1fr; grid-template-areas: "identity" "model" "usage" "links"; gap: 9px; } .aios-dashboard-root .aios-agent-usage { width: min(100%, 220px); text-align: left; } }
+/* "Generic subagents" (Dispatch escalation, 2026-08-05): visually distinct
+   from the roster table -- a dashed top border and a muted eyebrow set it
+   apart as "real spend, no specialist" rather than a 9th roster row. */
+.aios-dashboard-root .aios-system-generic-subagents {
+  border-top: 1px dashed var(--aios-border);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+.aios-dashboard-root .aios-system-generic-subagents .aios-section-eyebrow {
+  color: var(--aios-faint);
+}
+.aios-dashboard-root .aios-system-generic-subagents-note {
+  color: var(--aios-faint);
+  font-size: 11px;
+  margin-bottom: 8px;
+}
+
+/* Pi agent model picker: file-backed snapshot only; no live provider state. */
+.aios-dashboard-root .aios-agent-models-note,
+.aios-dashboard-root .aios-agent-models-warning,
+.aios-dashboard-root .aios-agent-models-error {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 6px 0;
+}
+.aios-dashboard-root .aios-agent-models-warning,
+.aios-dashboard-root .aios-agent-models-error { color: var(--aios-p2); }
+.aios-dashboard-root select, .aios-dashboard-root option { color: var(--aios-text); background-color: var(--aios-surface-2); }
+.aios-dashboard-root select { border: 1px solid var(--aios-border-hi); border-radius: 0; }
+.aios-dashboard-root option:disabled { color: var(--aios-faint); background-color: var(--aios-track); }
+.aios-dashboard-root button:focus-visible, .aios-dashboard-root select:focus-visible, .aios-dashboard-root summary:focus-visible, .aios-dashboard-root a:focus-visible { outline: 2px solid var(--aios-accent-hi); outline-offset: 2px; }
+
+/* Incidents strip: repeat count, occurrence dates, and the show-more toggle
+   (grouping, 2026-09-24). */
+.aios-dashboard-root .aios-incidents-count {
+  color: var(--aios-p1);
+  font-size: 11px;
+  font-weight: 700;
+}
+.aios-dashboard-root .aios-incidents-occurrences {
+  color: var(--aios-dim);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.aios-dashboard-root .aios-incidents-toggle {
+  background: rgba(249, 112, 102, 0.07);
+  color: var(--aios-dim);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 6px 12px;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.aios-dashboard-root .aios-incidents-toggle:hover {
+  color: var(--aios-text);
+}
+
+/* ---------------------------------------------------------------------
+   AIOS update card (D-2026-10-23-01): Today tab, desktop only. Quiet one
+   line when up to date; a plain card when an update or a refusal exists.
+   --------------------------------------------------------------------- */
+.aios-dashboard-root .aios-update-line,
+.aios-dashboard-root .aios-update-card {
+  border: 1px solid var(--aios-border);
+  background: var(--aios-surface);
+  color: var(--aios-text);
+  margin-bottom: 14px;
+}
+.aios-dashboard-root .aios-update-line {
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--aios-dim);
+  border-color: transparent;
+  background: transparent;
+}
+.aios-dashboard-root .aios-update-card {
+  padding: 12px 14px;
+}
+.aios-dashboard-root .aios-update-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.aios-dashboard-root .aios-update-card .aios-update-headline {
+  font-weight: 600;
+  font-size: 13px;
+}
+.aios-dashboard-root .aios-update-facts,
+.aios-dashboard-root .aios-update-notes,
+.aios-dashboard-root .aios-update-result {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.aios-dashboard-root .aios-update-line-item,
+.aios-dashboard-root .aios-update-note {
+  color: var(--aios-dim);
+  line-height: 1.5;
+}
+.aios-dashboard-root .aios-update-result-head {
+  font-weight: 600;
+}
+.aios-dashboard-root .aios-update-bad .aios-update-result-head {
+  color: var(--aios-p1);
+}
+.aios-dashboard-root .aios-update-undo {
+  font-family: var(--font-monospace);
+  color: var(--aios-text);
+  margin-top: 4px;
+  user-select: text;
+}
+.aios-dashboard-root .aios-update-next {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--aios-text);
+}
+.aios-dashboard-root .aios-update-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+.aios-dashboard-root .aios-update-line .aios-btn,
+.aios-dashboard-root .aios-update-card .aios-btn {
+  background: var(--aios-surface-2);
+  color: var(--aios-text);
+  border: 1px solid var(--aios-border);
+  border-radius: 0;
+  padding: 4px 12px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.aios-dashboard-root .aios-update-card .aios-btn-cta {
+  background: var(--aios-white);
+  color: #000;
+  border-color: transparent;
+  font-weight: 600;
+  padding: 6px 16px;
+  font-size: 12px;
+}
+.aios-dashboard-root .aios-update-card .aios-btn:disabled,
+.aios-dashboard-root .aios-update-line .aios-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.aios-update-confirm-text {
+  font-size: 13px;
+  line-height: 1.5;
+}

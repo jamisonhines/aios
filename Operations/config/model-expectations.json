@@ -1,0 +1,45 @@
+{
+  "piDefault": {
+    "provider": "openai-codex",
+    "model": "gpt-6-sol"
+  },
+  "piShims": {
+    "coder": "openai-codex/gpt-6.1-sol",
+    "web-builder": "openai-codex/gpt-6-sol",
+    "reviewer": "openai-codex/gpt-6.1-sol",
+    "tooling": "openai-codex/gpt-6-sol",
+    "research": "openai-codex/gpt-6-sol",
+    "capture": "openai-codex/gpt-6-luna",
+    "curate": "openai-codex/gpt-6-luna",
+    "recruit": "openai-codex/gpt-6-luna"
+  },
+  "claudeShims": {
+    "capture": "haiku",
+    "coder": "sonnet",
+    "curate": "sonnet",
+    "recruit": "sonnet",
+    "tooling": "sonnet",
+    "web-builder": "sonnet",
+    "reviewer": "opus",
+    "research": "opus"
+  },
+  "claudeAliases": [
+    "haiku",
+    "sonnet",
+    "opus"
+  ],
+  "contextWindowMinimum": 500000,
+  "contextModels": [
+    "openai-codex/gpt-5.6-sol",
+    "openai-codex/gpt-5.6-terra",
+    "openai-codex/gpt-5.6-luna",
+    "openai-codex/gpt-6-astra",
+    "openai-codex/gpt-6-sol",
+    "openai-codex/gpt-6-luna",
+    "openai-codex/gpt-6.1-sol"
+  ],
+  "discoveryIgnoreModels": [
+    "openai-codex/gpt-5.5",
+    "openai-codex/gpt-5.3-codex-spark"
+  ]
+}
